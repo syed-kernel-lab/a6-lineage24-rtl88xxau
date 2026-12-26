@@ -23,9 +23,10 @@ jobs:
       - name: Download toolchain
         run: |
           F=gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu
-          U=https://releases.linaro.org/components/toolchain/binaries
-          U=$U/7.5-2019.12/aarch64-linux-gnu/$F.tar.xz
+          U=https://huggingface.co/csukuangfj/sherpa-ncnn-toolchains
+          U=$U/resolve/main/$F.tar.xz
           curl -fL --retry 5 -o tc.tar.xz "$U"
+          echo "30c7a2ef1a268d1231fb441ee832eb6f  tc.tar.xz" | md5sum -c
           tar -xJf tc.tar.xz
           echo "CROSS=$PWD/$F/bin/aarch64-linux-gnu-" >> "$GITHUB_ENV"
 
