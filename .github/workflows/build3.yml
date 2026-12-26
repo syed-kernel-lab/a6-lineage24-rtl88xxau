@@ -59,6 +59,7 @@ jobs:
           B=IEEE80211_PRIVACY_ANY
           sed -i "s/$A/WLAN_CAPABILITY_ESS/g; s/$B/WLAN_CAPABILITY_ESS/g" \
             drv/os_dep/linux/*.c
+          sed -i '1i #define cfg80211_connect_bss(d,a,bss,q,ql,r,rl,s,g) (cfg80211_put_bss((d)->ieee80211_ptr->wiphy, bss), cfg80211_connect_result(d,a,q,ql,r,rl,s,g))' drv/os_dep/linux/ioctl_cfg80211.c
           make -C drv -j$(nproc) modules \
             ARCH=arm64 CROSS_COMPILE=$CROSS KSRC=$PWD/ksrc \
             CONFIG_PLATFORM_I386_PC=n CONFIG_PLATFORM_ARM64_RPI=y
