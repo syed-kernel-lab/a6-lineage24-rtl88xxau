@@ -1,0 +1,66 @@
+name: Build 88XXau.ko for Galaxy A6
+
+on:
+  workflow_dispatch:
+
+env:
+  LOCALVERSION: -SIMPLE-KERNEL_V1.0
+  WANT: 3.18.140-SIMPLE-KERNEL_V1.0
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex build-essential git kmod \
+            libssl-dev libncurses5-dev xz-utils python2 python-is-python2
+
+      - name: Download toolchain
+        run: |
+          F=gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu
+          U=https://releases.linaro.org/components/toolchain/binaries
+          U=$U/7.5-2019.12/aarch64-linux-gnu/$F.tar.xz
+          curl -fL --retry 5 -o tc.tar.xz "$U"
+          tar -xJf tc.tar.xz
+          echo "CROSS=$PWD/$F/bin/aarch64-linux-gnu-" >> "$GITHUB_ENV"
+
+      - name: Get kernel source
+        run: |
+          R=https://github.com/samsungexynos7870
+          R=$R/android_kernel_samsung_exynos7870.git
+          git clone --depth 1 -b SIMPLE-V1.0-PERMISSIVE "$R" ksrc
+
+      - name: Prepare kernel
+        run: |
+          zcat config.gz > ksrc/.config
+          cd ksrc
+          ./scripts/config --set-str LOCALVERSION "" -d LOCALVERSION_AUTO
+          K="make ARCH=arm64 CROSS_COMPILE=$CROSS HOSTCFLAGS=-fcommon"
+          $K olddefconfig
+          if grep -q '^CONFIG_MODVERSIONS=y' .config; then
+            echo "MODVERSIONS on: full kernel build"
+            $K -j$(nproc)
+          else
+            $K modules_prepare
+          fi
+          GOT=$($K -s kernelrelease)
+          echo "Kernel version: $GOT"
+          test "$GOT" = "$WANT"
+
+      - name: Build driver
+        run: |
+          R=https://github.com/aircrack-ng/rtl8812au.git
+          git clone --depth 1 -b v5.6.4.2 "$R" drv
+          make -C drv -j$(nproc) modules \
+            ARCH=arm64 CROSS_COMPILE=$CROSS KSRC=$PWD/ksrc \
+            CONFIG_PLATFORM_I386_PC=n CONFIG_PLATFORM_ARM64_RPI=y
+          modinfo drv/88XXau.ko | grep vermagic
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 88XXau-module
+          path: drv/88XXau.ko
