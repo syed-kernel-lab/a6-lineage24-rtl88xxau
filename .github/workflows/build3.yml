@@ -17,7 +17,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison flex build-essential git kmod \
-            libssl-dev libncurses5-dev xz-utils python2 python-is-python2
+            libssl-dev libncurses5-dev xz-utils python2
+          sudo ln -sf /usr/bin/python2 /usr/bin/python
 
       - name: Download toolchain
         run: |
