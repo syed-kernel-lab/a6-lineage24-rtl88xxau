@@ -22,19 +22,16 @@ jobs:
 
       - name: Download toolchain
         run: |
-          F=gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu
-          U=https://huggingface.co/csukuangfj/sherpa-ncnn-toolchains
-          U=$U/resolve/main/$F.tar.xz
-          curl -fL --retry 5 -o tc.tar.xz "$U"
-          echo "30c7a2ef1a268d1231fb441ee832eb6f  tc.tar.xz" | md5sum -c
-          tar -xJf tc.tar.xz
-          echo "CROSS=$PWD/$F/bin/aarch64-linux-gnu-" >> "$GITHUB_ENV"
+          R=https://github.com/LineageOS
+          R=$R/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git
+          git clone --depth 1 -b lineage-19.1 "$R" tc
+          echo "CROSS=$PWD/tc/bin/aarch64-linux-android-" >> "$GITHUB_ENV"
+          tc/bin/aarch64-linux-android-gcc --version
 
       - name: Get kernel source
         run: |
-          R=https://github.com/samsungexynos7870
-          R=$R/android_kernel_samsung_exynos7870.git
-          git clone --depth 1 -b SIMPLE-V1.0-PERMISSIVE "$R" ksrc
+          R=https://github.com/ReQoRB/android_kernel_samsung_exynos7870.git
+          git clone --depth 1 -b lineage-24.0 "$R" ksrc
 
       - name: Prepare kernel
         run: |
@@ -58,8 +55,11 @@ jobs:
         run: |
           R=https://github.com/aircrack-ng/rtl8812au.git
           git clone --depth 1 -b v5.6.4.2 "$R" drv
-          sed -i 's/IEEE80211_BSS_TYPE_ANY/WLAN_CAPABILITY_ESS/g; s/IEEE80211_PRIVACY_ANY/WLAN_CAPABILITY_ESS/g' drv/os_dep/linux/*.c
-          make -k -C drv -j$(nproc) modules \
+          A=IEEE80211_BSS_TYPE_ANY
+          B=IEEE80211_PRIVACY_ANY
+          sed -i "s/$A/WLAN_CAPABILITY_ESS/g; s/$B/WLAN_CAPABILITY_ESS/g" \
+            drv/os_dep/linux/*.c
+          make -C drv -j$(nproc) modules \
             ARCH=arm64 CROSS_COMPILE=$CROSS KSRC=$PWD/ksrc \
             CONFIG_PLATFORM_I386_PC=n CONFIG_PLATFORM_ARM64_RPI=y
           modinfo drv/88XXau.ko | grep vermagic
