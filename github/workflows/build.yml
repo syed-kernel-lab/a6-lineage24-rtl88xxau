@@ -1,0 +1,41 @@
+name: Build 88XXau.ko for Galaxy A6
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex git libssl-dev xz-utils curl
+
+      - name: Download Linaro GCC 7.5 arm64 toolchain
+        run: |
+          curl -sL https://linaro.org | tar -xJ
+
+      - name: Clone Exynos 7870 kernel & prepare headers
+        run: |
+          git clone --depth 1 https://github.com ksrc
+          zcat config.gz > ksrc/.config
+          export ARCH=arm64
+          export CROSS_COMPILE="$PWD/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-"
+          make -C ksrc LOCALVERSION=-SIMPLE-KERNEL_V1.0 olddefconfig modules_prepare
+
+      - name: Build RTL8821AU (88XXau.ko)
+        run: |
+          git clone --depth 1 -b v5.6.4.2 https://github.com drv
+          sed -i 's/CONFIG_PLATFORM_I386_PC = y/CONFIG_PLATFORM_I386_PC = n/' drv/Makefile
+          sed -i 's/CONFIG_PLATFORM_ARM64_RPI = n/CONFIG_PLATFORM_ARM64_RPI = y/' drv/Makefile
+          export ARCH=arm64
+          export CROSS_COMPILE="$PWD/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-"
+          make -C drv KSRC="$PWD/ksrc" -j"$(nproc)" modules
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 88XXau-module
+          path: drv/88XXau.ko
